@@ -1,0 +1,28 @@
+.env
+.env.*
+!.env.example
+
+# Docker volumes (на случай bind-mount)
+data/
+volumes/
+
+# Python (для будущего runpod/handler.py)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node / n8n локальные
+node_modules/
+.n8n/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Прочее
+*.log
+tmp/
+.cache/

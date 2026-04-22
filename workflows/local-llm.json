@@ -1,0 +1,117 @@
+{
+  "name": "Local LLM (Ollama, qwen2.5:3b-instruct)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b6e1f000-0000-4000-9000-000000000001",
+      "name": "When clicking 'Test workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-260, 0]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b6e1f000-0000-4000-9000-000000000010",
+              "name": "prompt",
+              "value": "Объясни в трёх предложениях, что такое RAG (Retrieval-Augmented Generation).",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b6e1f000-0000-4000-9000-000000000002",
+      "name": "Set prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-40, 0]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "system",
+              "message": "Ты — лаконичный ассистент локальной AI-лаборатории. Отвечай по-русски, без воды, по существу."
+            }
+          ]
+        }
+      },
+      "id": "b6e1f000-0000-4000-9000-000000000003",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [200, 0]
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:3b-instruct",
+        "options": {
+          "temperature": 0.3,
+          "numPredict": 512
+        }
+      },
+      "id": "b6e1f000-0000-4000-9000-000000000004",
+      "name": "Ollama Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [200, 240],
+      "notes": "Credential 'Ollama' с Base URL = http://ollama:11434 (сервисный hostname в docker-сети ai-lab). Модель должна быть вытянута заранее: docker compose exec ollama ollama pull qwen2.5:3b-instruct"
+    }
+  ],
+  "connections": {
+    "When clicking 'Test workflow'": {
+      "main": [
+        [
+          {
+            "node": "Set prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set prompt": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "ai-lab"
+  },
+  "tags": [
+    {
+      "name": "ai-lab"
+    },
+    {
+      "name": "local"
+    }
+  ]
+}

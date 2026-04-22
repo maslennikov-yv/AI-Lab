@@ -1,0 +1,107 @@
+{
+  "name": "Webhook → AI Agent (RunPod vLLM)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1f4d6a01-6d3a-4d4a-9c1e-1e2a0a000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-200, 0],
+      "webhookId": "ai-lab-chat-webhook"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message }}",
+        "options": {
+          "systemMessage": "Ты — ассистент локальной AI-лаборатории. Отвечай по-русски, кратко и по делу. Если в запросе нет смысла — попроси уточнить."
+        }
+      },
+      "id": "1f4d6a01-6d3a-4d4a-9c1e-1e2a0a000002",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [40, 0]
+    },
+    {
+      "parameters": {
+        "model": "Qwen/Qwen2.5-7B-Instruct-AWQ",
+        "options": {
+          "temperature": 0.3,
+          "maxTokens": 512
+        }
+      },
+      "id": "1f4d6a01-6d3a-4d4a-9c1e-1e2a0a000003",
+      "name": "OpenAI Chat Model (RunPod vLLM)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [40, 220],
+      "notes": "Credential: OpenAI с Base URL = https://api.runpod.ai/v2/<RUNPOD_ENDPOINT_ID>/openai/v1, API Key = RUNPOD_API_KEY."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"reply\": $json.output } }}",
+        "options": {}
+      },
+      "id": "1f4d6a01-6d3a-4d4a-9c1e-1e2a0a000004",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [320, 0]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (RunPod vLLM)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "ai-lab"
+  },
+  "tags": [
+    {
+      "name": "ai-lab"
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+# =====================================================================
+# AI-Lab: n8n + Postgres + Langfuse (+ опциональный Ollama).
+#
+# Запуск базового стека:
+#   docker compose up -d
+#
+# Запуск со включённым локальным Ollama для дешёвой отладки промптов:
+#   docker compose --profile ollama up -d
+# =====================================================================
+
+name: ai-lab
+
+services:
+  # ------------------------------------------------------------------
+  # Postgres: общая БД для n8n и Langfuse.
+  # init-скрипт создаёт отдельную БД для Langfuse при первом запуске.
+  # ------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      LANGFUSE_DB: ${LANGFUSE_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ------------------------------------------------------------------
+  # n8n: оркестрация. Подключается к serverless vLLM на RunPod через
+  # стандартную OpenAI-credential (custom Base URL = RUNPOD_OPENAI_BASE_URL).
+  # Образ закреплён патч-тегом (воспроизводимость); обновляйте после smoke-test.
+  # ------------------------------------------------------------------
+  n8n:
+    image: n8nio/n8n:2.18.1
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB}
+      DB_POSTGRESDB_USER: ${POSTGRES_USER}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD}
+      N8N_HOST: ${N8N_HOST}
+      N8N_PORT: 5678
+      N8N_PROTOCOL: ${N8N_PROTOCOL}
+      WEBHOOK_URL: ${WEBHOOK_URL}
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE}
+      TZ: ${TZ}
+      N8N_BASIC_AUTH_ACTIVE: ${N8N_BASIC_AUTH_ACTIVE}
+      N8N_BASIC_AUTH_USER: ${N8N_BASIC_AUTH_USER}
+      N8N_BASIC_AUTH_PASSWORD: ${N8N_BASIC_AUTH_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_RUNNERS_ENABLED: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/workflows:ro
+
+  # ------------------------------------------------------------------
+  # Langfuse v2 (all-in-one): трейсинг LLM-запросов из n8n.
+  # На v2 нужен только Postgres; v3 требует ClickHouse + Redis + S3 —
+  # для лаборатории это избыточно. Образ закреплён патч-тегом.
+  # ------------------------------------------------------------------
+  langfuse:
+    image: langfuse/langfuse:2.26.1
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${LANGFUSE_DB}
+      NEXTAUTH_URL: ${LANGFUSE_NEXTAUTH_URL}
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET}
+      SALT: ${LANGFUSE_SALT}
+      TELEMETRY_ENABLED: ${LANGFUSE_TELEMETRY_ENABLED}
+      LANGFUSE_INIT_ORG_NAME: ai-lab
+      LANGFUSE_INIT_PROJECT_NAME: n8n
+
+  # ------------------------------------------------------------------
+  # Ollama (профиль ollama): локальная модель для дешёвой отладки
+  # промптов без обращения в облако. Для GPU добавьте deploy.resources.
+  # ------------------------------------------------------------------
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    # Раскомментируйте, если есть NVIDIA GPU и установлен nvidia-container-toolkit:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+volumes:
+  postgres_data:
+  n8n_data:
+  ollama_data:

@@ -1,0 +1,20 @@
+{
+  "name": "ai-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local AI lab: n8n + Postgres + Langfuse + serverless GPU on RunPod",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node scripts/lab.mjs",
+    "configure": "node scripts/configure.mjs",
+    "up": "node scripts/compose-cli.mjs up -d",
+    "down": "node scripts/compose-cli.mjs down",
+    "logs": "node scripts/compose-cli.mjs logs -f"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.2.0"
+  }
+}
